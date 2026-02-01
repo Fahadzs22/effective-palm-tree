@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Customer Support Chatbot</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f5f5;
+        }
+
+        /* Chatbot Container */
+        .chatbot-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+
+        /* Floating Chat Button */
+        .chat-button {
+            width: 60px;
+            height: 60px;
+            border: none;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .chat-button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Chat Window */
+        .chat-window {
+            position: absolute;
+            bottom: 70px;
+            right: 0;
+            width: 350px;
+            height: 500px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            display: none;
+            flex-direction: column;
+            transition: all 0.3s ease;
+            overflow: hidden;
+        }
+
+        .chat-window.active {
+            display: flex;
+        }
+
+        .chat-window.minimized {
+            height: 60px;
+            overflow: hidden;
+        }
+
+        /* Chat Header */
+        .chat-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .chat-avatar {
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .chat-title h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        .status {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        .chat-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .chat-actions button {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+
+        .chat-actions button:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Messages Area */
+        .messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #f8f9fa;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Message Styles */
+        .bot-message, .user-message {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            animation: messageSlide 0.3s ease;
+        }
+
+        @keyframes messageSlide {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message-avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+
+        .bot-message .message-avatar {
+            background: #667eea;
+            color: white;
+        }
+
+        .user-message .message-avatar {
+            background: #28a745;
+            color: white;
+        }
+
+        .user-message {
+            flex-direction: row-reverse;
+        }
+
+        .user-message .message-content {
+            background: #667eea;
+            color: white;
+            border-radius: 18px 18px 4px 18px;
+        }
+
+        .bot-message .message-content {
+            background: white;
+            color: #333;
+            border-radius: 18px 18px 18px 4px;
+            border: 1px solid #e9ecef;
+        }
+
+        .message-content {
+            max-width: 80%;
+            padding: 12px 16px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .message-time {
+            font-size: 11px;
+            opacity: 0.7;
+            margin-top: 5px;
+            display: block;
+        }
+
+        /* Input Area */
+        .chat-input {
+            padding: 15px;
+            background: white;
+            border-top: 1px solid #e9ecef;
+        }
+
+        .input-container {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        #message-input {
+            flex: 1;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            padding: 10px 15px;
+            outline: none;
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+
+        #message-input:focus {
+            border-color: #667eea;
+        }
+
+        .send-btn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            border-radius: 50%;
+            background: #667eea;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .send-btn:hover {
+            background: #5a67d8;
+            transform: scale(1.05);
+        }
+
+        .send-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Admin Panel */
+        .admin-panel {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80%;
+            max-width: 600px;
+            height: 70%;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            z-index: 2000;
+            display: none;
+            flex-direction: column;
+        }
+
+        .admin-panel.active {
+            display: flex;
+        }
+
+        .admin-header {
+            padding: 20px;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8f9fa;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .admin-content {
+            flex: 1;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        #kb-editor {
+            flex: 1;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            font-family: monospace;
+            resize: none;
+            outline: none;
+        }
+
+        .admin-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .save-btn, .test-btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .save-btn {
+            background: #28a745;
+            color: white;
+        }
+
+        .save-btn:hover {
+            background: #218838;
+        }
+
+        .test-btn {
+            background: #007bff;
+            color: white;
+        }
+
+        .test-btn:hover {
+            background: #0056b3;
+        }
+
+        .admin-status {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .admin-status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .admin-status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 480px) {
+            .chat-window {
+                width: calc(100vw - 40px);
+                height: calc(100vh - 100px);
+                bottom: 70px;
+            }
+            
+            .admin-panel {
+                width: 95%;
+                height: 85%;
+            }
+            
+            .chatbot-container {
+                bottom: 10px;
+                right: 10px;
+            }
+        }
+
+        /* Typing indicator */
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 20px;
+            color: #666;
+        }
+
+        .typing-dots {
+            display: flex;
+            gap: 3px;
+        }
+
+        .typing-dots span {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #667eea;
+            animation: typingDots 1.4s infinite ease-in-out;
+        }
+
+        .typing-dots span:nth-child(1) { animation-delay: 0ms; }
+        .typing-dots span:nth-child(2) { animation-delay: 200ms; }
+        .typing-dots span:nth-child(3) { animation-delay: 400ms; }
+
+        @keyframes typingDots {
+            0%, 60%, 100% {
+                transform: translateY(0);
+                opacity: 0.4;
+            }
+            30% {
+                transform: translateY(-10px);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Main Chatbot Container -->
+    <div class="chatbot-container">
+        <!-- Chat Window -->
+        <div id="chat-window" class="chat-window">
+            <!-- Header -->
+            <div class="chat-header">
+                <div class="chat-info">
+                    <div class="chat-avatar">
+                        🤖
+                    </div>
+                    <div class="chat-title">
+                        <h3>Customer Support</h3>
+                        <span class="status">Online</span>
+                    </div>
+                </div>
+                <div class="chat-actions">
+                    <button id="minimize-btn">−</button>
+                    <button id="close-btn">×</button>
+                </div>
+            </div>
+
+            <!-- Messages Area -->
+            <div id="messages" class="messages">
+                <div class="bot-message">
+                    <div class="message-avatar">
+                        🤖
+                    </div>
+                    <div class="message-content">
+                        <p id="welcome-message" data-company="Your Company">Hello! I'm your AI assistant. How can I help you today?</p>
+                        <span class="message-time">Just now</span>
+                    </div>
+                </div>
+
+                <!-- Typing Indicator -->
+                <div id="typing-indicator" class="typing-indicator" style="display: none;">
+                    <div class="typing-dots">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </div>
+                    <span>Assistant is typing...</span>
+                </div>
+            </div>
+
+            <!-- Input Area -->
+            <div class="chat-input">
+                <div class="input-container">
+                    <input id="message-input" type="text" placeholder="Type your message..." autocomplete="off">
+                    <button id="send-btn" class="send-btn">➤</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Floating Chat Button -->
+        <button id="chat-button" class="chat-button">
+            💬
+        </button>
+    </div>
+
+    <!-- Admin Panel -->
+    <div id="admin-panel" class="admin-panel">
+        <div class="admin-header">
+            <h3>Knowledge Base Admin</h3>
+            <button id="close-admin">×</button>
+        </div>
+        <div class="admin-content">
+            <label for="kb-editor">Customize your chatbot responses (JSON format):</label>
+            <textarea id="kb-editor" placeholder="Edit your knowledge base here..."></textarea>
+            <div class="admin-actions">
+                <button id="save-kb" class="save-btn">Save Changes</button>
+                <button id="test-chat" class="test-btn">Test Chat</button>
+                <button id="reset-kb" class="test-btn" style="background: #dc3545;">Reset to Default</button>
+            </div>
+            <div id="admin-status" class="admin-status"></div>
+        </div>
+    </div>
+
+    <script>
+        class SmartChatbot {
+            constructor() {
+                this.isOpen = false;
+                this.isMinimized = false;
+                this.messagesContainer = null;
+                this.inputField = null;
+                this.kbEditor = null;
+                
+                // Knowledge Base - CUSTOMIZE THIS SECTION FOR YOUR BUSINESS
+                this.knowledgeBase = {
+                    "company": "Your Company Name",
+                    "faq": {
+                        "hello": "Hello! Welcome to {name}! How can I help you today?",
+                        "hi": "Hi there! I'm here to assist you with any questions about {name}. What can I help you with?",
+                        "hours": "Our business hours are Monday-Friday 9AM-6PM and Saturday 10AM-4PM. We're closed on Sundays and major holidays.",
+                        "contact": "You can reach us at (555) 123-4567 or email us at support@{domain}.com. Our customer service team is available during business hours.",
+                        "shipping": "We offer free shipping on orders over $50! Standard shipping is $5.99 and takes 3-7 business days. Express shipping is available for $12.99.",
+                        "returns": "We have a 30-day return policy for all items in original condition. Return shipping is free for defective items. Contact us to start a return.",
+                        "price": "Our pricing varies by product and service. For specific pricing information, please visit our website or contact our sales team at (555) 123-4567.",
+                        "payment": "We accept all major credit cards (Visa, MasterCard, American Express), PayPal, Apple Pay, and Google Pay. We also offer financing options.",
+                        "warranty": "All products come with a standard manufacturer warranty. Extended warranty options are available for up to 5 years depending on the product.",
+                        "support": "Our technical support team is here to help! Contact support@{domain}.com or call us at (555) 123-4567 during business hours.",
+                        "location": "You can find us at 123 Main Street, Your City, State 12345. There's free parking available for our customers."
+                    },
+                    "products": {
+                        "catalog": "We offer a wide range of products including electronics, home goods, and accessories. Visit our website for our complete catalog.",
+                        "availability": "Most items are in stock and ready to ship. For current availability, please check our website or call us.",
+                        "customization": "Many of our products can be customized to meet your specific needs. Contact our sales team for details."
+                    },
+                    "services": {
+                        "main": "We provide comprehensive services including consultation, installation, and ongoing support. Contact us to learn more about how we can help you.",
+                        "delivery": "We offer professional delivery and installation services for all our products. Delivery fees vary by location and product size.",
+                        "maintenance": "Regular maintenance services are available to keep your products running smoothly. Contact us for maintenance packages."
+                    },
+                    "fallback_responses": {
+                        "greeting": "Hello! Welcome to {name}! How can I help you today?",
+                        "goodbye": "Thank you for contacting us! Feel free to reach out anytime if you have more questions!",
+                        "unknown": "I understand you have a question about our products or services. For detailed assistance, please contact our customer support team at support@{domain}.com or call (555) 123-4567. We're here to help!"
+                    }
+                };
+
+                this.init();
+                this.loadCompanyInfo();
+            }
+
+            init() {
+                this.messagesContainer = document.getElementById('messages');
+                this.inputField = document.getElementById('message-input');
+                this.kbEditor = document.getElementById('kb-editor');
+
+                this.setupEventListeners();
+                this.loadKnowledgeBaseToEditor();
+            }
+
+            setupEventListeners() {
+                // Chat button
+                document.getElementById('chat-button').addEventListener('click', () => this.toggleChat());
+
+                // Chat actions
+                document.getElementById('close-btn').addEventListener('click', () => this.closeChat());
+                document.getElementById('minimize-btn').addEventListener('click', () => this.minimizeChat());
+
+                // Send message
+                document.getElementById('send-btn').addEventListener('click', () => this.sendMessage());
+                this.inputField.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.sendMessage();
+                });
+
+                // Admin panel
+                document.getElementById('close-admin').addEventListener('click', () => this.closeAdmin());
+                document.getElementById('save-kb').addEventListener('click', () => this.saveKnowledgeBase());
+                document.getElementById('test-chat').addEventListener('click', () => this.testChat());
+                document.getElementById('reset-kb').addEventListener('click', () => this.resetKnowledgeBase());
+
+                // Enable admin with Ctrl+Shift+K
+                document.addEventListener('keydown', (e) => {
+                    if (e.ctrlKey && e.shiftKey && e.key === 'K') {
+                        this.toggleAdmin();
+                    }
+                });
+
+                // Close admin when clicking outside
+                document.addEventListener('click', (e) => {
+                    const adminPanel = document.getElementById('admin-panel');
+                    if (adminPanel && !adminPanel.contains(e.target) && 
+                        !e.target.closest('#admin-panel') && 
+                        adminPanel.classList.contains('active')) {
+                        this.closeAdmin();
+                    }
+                });
+            }
+
+            loadCompanyInfo() {
+                // Extract company info from current domain for better contact info
+                const domain = window.location.hostname;
+                const company = this.knowledgeBase.company;
+                
+                if (company === "Your Company Name") {
+                    // Try to set company name from website info
+                    const title = document.title;
+                    if (title) {
+                        this.knowledgeBase.company = title.replace(/\|.*/, '').trim();
+                    }
+                }
+
+                // Update welcome message
+                const welcomeMessage = document.getElementById('welcome-message');
+                if (welcomeMessage) {
+                    welcomeMessage.innerHTML = this.knowledgeBase.faq.hello
+                        .replace('{name}', this.knowledgeBase.company)
+                        .replace('{domain}', domain.split('.')[0] || 'yourdomain');
+                }
+            }
+
+            toggleChat() {
+                const chatWindow = document.getElementById('chat-window');
+                chatWindow.classList.toggle('active');
+                this.isOpen = chatWindow.classList.contains('active');
+                this.isMinimized = false;
+
+                if (this.isOpen) {
+                    setTimeout(() => this.inputField?.focus(), 300);
+                }
+            }
+
+            closeChat() {
+                const chatWindow = document.getElementById('chat-window');
+                chatWindow.classList.remove('active');
+                this.isOpen = false;
+            }
+
+            minimizeChat() {
+                const chatWindow = document.getElementById('chat-window');
+                chatWindow.classList.toggle('minimized');
+                this.isMinimized = !this.isMinimized;
+            }
+
+            toggleAdmin() {
+                const adminPanel = document.getElementById('admin-panel');
+                adminPanel.classList.toggle('active');
+                
+                if (adminPanel.classList.contains('active')) {
+                    this.showAdminStatus('Admin mode activated. Customize your chatbot responses below.', 'success');
+                }
+            }
+
+            closeAdmin() {
+                document.getElementById('admin-panel').classList.remove('active');
+            }
+
+            sendMessage() {
+                const message = this.inputField.value.trim();
+                if (!message) return;
+
+                this.addMessage(message, 'user');
+                this.inputField.value = '';
+
+                this.showTypingIndicator();
+
+                setTimeout(() => {
+                    this.hideTypingIndicator();
+                    const response = this.generateResponse(message);
+                    this.addMessage(response, 'bot');
+                }, 1000 + Math.random() * 1000); // Random delay 1-2 seconds
+            }
+
+            generateResponse(question) {
+                const q = question.toLowerCase();
+                const domain = window.location.hostname.split('.')[0] || 'yourdomain';
+
+                // Replace knowledge base variables
+                const replaceVars = (text) => {
+                    return text
+                        .replace(/{name}/g, this.knowledgeBase.company)
+                        .replace(/{domain}/g, domain);
+                };
+
+                // Search through knowledge base for matches
+                for (const [category, data] of Object.entries(this.knowledgeBase)) {
+                    if (category === 'fallback_responses') continue;
+                    
+                    if (typeof data === 'object' && data !== null) {
+                        for (const [key, value] of Object.entries(data)) {
+                            if (q.includes(key.toLowerCase()) || 
+                                key.toLowerCase().includes(q.substring(0, Math.min(10, q.length))) ||
+                                this.fuzzyMatch(q, key)) {
+                                return replaceVars(value);
+                            }
+                        }
+                    }
+                }
+
+                // Fallback responses
+                if (q.includes('hello') || q.includes('hi') || q.includes('hey')) {
+                    return replaceVars(this.knowledgeBase.fallback_responses.greeting);
+                }
+                
+                if (q.includes('bye') || q.includes('goodbye') || q.includes('thanks')) {
+                    return replaceVars(this.knowledgeBase.fallback_responses.goodbye);
+                }
+
+                if (q.includes('help')) {
+                    return "I'm here to help! You can ask me about our business hours, contact information, shipping, returns, or any of our products and services. What would you like to know?";
+                }
+
+                return replaceVars(this.knowledgeBase.fallback_responses.unknown);
+            }
+
+            fuzzyMatch(question, keyword) {
+                // Simple fuzzy matching for partial word matches
+                const words = question.split(' ');
+                const keywordWords = keyword.split('_');
+                
+                return words.some(word => 
+                    keywordWords.some(kw => 
+                        word.length > 3 && kw.includes(word.substring(0, 4).toLowerCase())
+                    )
+                );
+            }
+
+            addMessage(content, sender, aiPowered = false) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `${sender}-message`;
+                
+                const avatar = sender === 'bot' ? 
+                    '<div class="message-avatar">🤖</div>' :
+                    '<div class="message-avatar">👤</div>';
+                    
+                // Add AI indicator for bot messages
+                const aiIndicator = aiPowered ? ' <span style="font-size: 10px; opacity: 0.7;">🤖 AI</span>' : '';
+                
+                messageDiv.innerHTML = `
+                    ${avatar}
+                    <div class="message-content">
+                        <p>${this.escapeHtml(content)}</p>
+                        <span class="message-time">${this.getCurrentTime()}${aiIndicator}</span>
+                    </div>
+                `;
+
+                this.messagesContainer.insertBefore(messageDiv, 
+                    this.messagesContainer.querySelector('#typing-indicator'));
+                
+                this.scrollToBottom();
+            }
+
+            showTypingIndicator() {
+                const typingIndicator = document.getElementById('typing-indicator');
+                typingIndicator.style.display = 'flex';
+                this.scrollToBottom();
+            }
+
+            hideTypingIndicator() {
+                const typingIndicator = document.getElementById('typing-indicator');
+                typingIndicator.style.display = 'none';
+            }
+
+            scrollToBottom() {
+                this.messagesContainer.scrollTop = this.messagesContainer.scrollHeight;
+            }
+
+            getCurrentTime() {
+                return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            }
+
+            escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            // Knowledge Base Management
+            loadKnowledgeBaseToEditor() {
+                this.kbEditor.value = JSON.stringify(this.knowledgeBase, null, 2);
+            }
+
+            saveKnowledgeBase() {
+                try {
+                    const kbData = JSON.parse(this.kbEditor.value);
+                    this.knowledgeBase = kbData;
+                    this.loadCompanyInfo();
+                    this.showAdminStatus('Knowledge base updated successfully! Changes will be active immediately.', 'success');
+                } catch (error) {
+                    this.showAdminStatus('Invalid JSON format. Please check your syntax.', 'error');
+                }
+            }
+
+            resetKnowledgeBase() {
+                if (confirm('Are you sure you want to reset to the default knowledge base?')) {
+                    // Reload the page to reset to default
+                    window.location.reload();
+                }
+            }
+
+            testChat() {
+                this.closeAdmin();
+                this.toggleChat();
+                
+                // Add test message
+                setTimeout(() => {
+                    const input = this.inputField;
+                    if (input) {
+                        input.value = 'test';
+                        this.sendMessage();
+                    }
+                }, 500);
+            }
+
+            showAdminStatus(message, type) {
+                const statusDiv = document.getElementById('admin-status');
+                statusDiv.textContent = message;
+                statusDiv.className = `admin-status ${type}`;
+                
+                setTimeout(() => {
+                    statusDiv.textContent = '';
+                    statusDiv.className = 'admin-status';
+                }, 3000);
+            }
+        }
+
+        // Auto-initialize chatbot when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new SmartChatbot();
+        });
+
+        // Export for external use
+        window.SmartChatbot = SmartChatbot;
+    </script>
+
+    <!-- 
+    CUSTOMIZATION INSTRUCTIONS:
+    
+    1. Change "Your Company Name" to your actual company name
+    2. Update phone numbers, emails, and addresses
+    3. Modify business hours
+    4. Add your products/services information
+    5. Edit the knowledge base using admin panel (Ctrl+Shift+K)
+    
+    TO USE ON HOSTINGER:
+    
+    Option 1 - Direct Upload:
+    1. Save this file as "chatbot.html" 
+    2. Upload it to your Hostinger file manager
+    3. Add this code to any page:
+       
+       <iframe src="/chatbot.html" style="position: fixed; bottom: 20px; right: 20px; width: 350px; height: 500px; border: none; z-index: 9999;"></iframe>
+    
+    Option 2 - Website Builder:
+    1. In your Hostinger website builder, add an HTML widget
+    2. Paste the iframe code above
+    3. Position it where you want the chatbot
+    
+    Option 3 - Embed in existing page:
+    1. Add the iframe code to any existing HTML page
+    2. The chatbot will work on any page of your website
+    
+    ADMIN PANEL:
+    - Press Ctrl+Shift+K to open admin panel
+    - Edit responses in real-time
+    - Test changes immediately
+    - Reset to default if needed
+    
+    MOBILE RESPONSIVE:
+    - Chatbot automatically adjusts to mobile screens
+    - Full-screen mode on small devices
+    - Touch-friendly interface
+    -->
+</body>
+</html>
